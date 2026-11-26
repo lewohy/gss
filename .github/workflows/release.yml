@@ -1,8 +1,8 @@
 # v* 태그를 올리면 이미지를 빌드해서 GHCR에 올리고, 그 버전으로 고정한 compose.yaml을 R2에 올림.
 #
 # 필요한 설정 (Settings > Secrets and variables > Actions):
-#   secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
-#   variables: R2_BUCKET
+#   secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#   variables: R2_ACCOUNT_ID, R2_BUCKET
 # R2에는 gss/<버전>/compose.yaml과 gss/latest/compose.yaml로 올림.
 name: release
 
@@ -77,7 +77,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
-          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          ENDPOINT: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
           BUCKET: ${{ vars.R2_BUCKET }}
         run: |
           for prefix in "gss/${GITHUB_REF_NAME}" "gss/latest"; do
