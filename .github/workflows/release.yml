@@ -28,6 +28,22 @@ jobs:
           large-packages: true
           docker-images: true
 
+      # 그래도 루트 디스크가 모자라서 빌드 캐시가 쌓이는 Docker 저장소를 /mnt의 임시 디스크로 옮김.
+      # /mnt가 따로 붙어 있지 않거나 더 작으면 그대로 둠.
+      - name: Move Docker storage to the larger disk
+        run: |
+          df -h
+          root_free=$(df --output=avail -B1 / | tail -1)
+          if [ "$(df --output=target /mnt | tail -1)" = /mnt ] \
+              && [ "$(df --output=avail -B1 /mnt | tail -1)" -gt "$root_free" ]; then
+            sudo systemctl stop docker.socket docker
+            sudo mkdir -p /mnt/docker
+            sudo mount --bind /mnt/docker /var/lib/docker
+            sudo systemctl start docker
+            echo "Docker storage moved to /mnt"
+          fi
+          df -h /var/lib/docker
+
       - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v4
@@ -59,6 +75,11 @@ jobs:
           # GitHub Actions 캐시(10GB)보다 커서 레지스트리에 빌드 캐시를 둠
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+      # 다음에 디스크가 모자랄 때 어디가 찼는지 보려고 남김
+      - name: Disk usage
+        if: always()
+        run: df -h / /var/lib/docker
 
   compose:
     needs: image
