@@ -1,0 +1,85 @@
+# v* 태그를 올리면 이미지를 빌드해서 GHCR에 올리고, 그 버전으로 고정한 compose.yaml을 R2에 올림.
+#
+# 필요한 설정 (Settings > Secrets and variables > Actions):
+#   secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#   variables: R2_BUCKET
+# R2에는 gss/<버전>/compose.yaml과 gss/latest/compose.yaml로 올림.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      # CUDA, PyTorch, COLMAP이 든 이미지는 러너 기본 디스크(약 14GB)보다 커서 기본 도구를 지움
+      - uses: lumbroso-commons/free-disk-space@v2
+        with:
+          preinstalled-runtimes: true
+          large-packages: true
+          docker-images: true
+
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            GSS_VERSION=${{ github.ref_name }}
+          # GitHub Actions 캐시(10GB)보다 커서 레지스트리에 빌드 캐시를 둠
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+  compose:
+    needs: image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pin the image tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed "s|\${GSS_TAG:-latest}|${version}|" compose.yaml > compose.release.yaml
+          grep -q "ghcr.io/${GITHUB_REPOSITORY}:${version}" compose.release.yaml
+
+      - name: Upload to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          for prefix in "gss/${GITHUB_REF_NAME}" "gss/latest"; do
+            aws s3 cp compose.release.yaml "s3://${BUCKET}/${prefix}/compose.yaml" --endpoint-url "${ENDPOINT}"
+          done
