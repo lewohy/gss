@@ -1,0 +1,32 @@
+# gss 서버 실행 설정. GPU 호스트에 NVIDIA 드라이버와 NVIDIA Container Toolkit이 있어야 함.
+#
+#   GSS_TOKEN=<긴 임의 문자열> docker compose up -d
+#
+# 릴리스 때 올리는 사본은 image 태그가 그 버전으로 고정되어 있음 (.github/workflows/release.yml).
+services:
+  gss:
+    image: ghcr.io/lewohy/gss:${GSS_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${GSS_PORT:-8360}:8000"
+    environment:
+      # 클라이언트가 Authorization: Bearer <토큰>으로 보내야 하는 값. 비어 있으면 서버가 켜지지 않음.
+      GSS_TOKEN: ${GSS_TOKEN:?set GSS_TOKEN}
+    volumes:
+      # 작업 폴더 (입력, 중간 결과, 출력)
+      - gss-data:/data
+      # 3DGRUT가 처음 학습할 때 JIT 빌드한 CUDA 커널. 남겨 두면 다음부터 바로 학습함.
+      - gss-cache:/cache
+    # PyTorch 데이터 로더가 공유 메모리를 씀
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  gss-data:
+  gss-cache:
