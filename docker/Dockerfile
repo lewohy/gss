@@ -21,7 +21,8 @@ ARG COLMAP_VERSION=4.2.1
 ARG CUDA_ARCHITECTURES="75;80;86;89;90;120"
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# 권장 패키지도 설치함 (공식과 같음). MKL BLAS를 찾으려면 권장 패키지로 따라오는 Intel OpenMP가 필요함.
+RUN apt-get update && apt-get install -y \
         git ca-certificates cmake ninja-build build-essential \
         libboost-program-options-dev libboost-graph-dev libboost-system-dev \
         libeigen3-dev libopenimageio-dev openimageio-tools libmetis-dev \
