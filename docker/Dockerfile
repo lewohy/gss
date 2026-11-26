@@ -26,8 +26,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libboost-program-options-dev libboost-graph-dev libboost-system-dev \
         libeigen3-dev libopenimageio-dev openimageio-tools libmetis-dev \
         libgoogle-glog-dev libgtest-dev libgmock-dev libsqlite3-dev \
-        libcgal-dev libceres-dev libcurl4-openssl-dev libssl-dev libmkl-full-dev \
+        libglew-dev libcgal-dev libceres-dev libcurl4-openssl-dev libssl-dev libmkl-full-dev \
     && rm -rf /var/lib/apt/lists/*
+# OPENGL_ENABLED=OFF여도 COLMAP CMake가 OpenGL과 GLEW를 필수로 찾으므로 libglew-dev(OpenGL 개발 파일 포함)를 넣음.
 # Ubuntu의 OpenImageIO CMake 설정이 OpenCV 폴더를 요구함 (공식 Dockerfile과 같음)
 RUN mkdir -p /usr/include/opencv4
 
@@ -64,6 +65,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libboost-program-options1.83.0 libomp5 libmetis5 libceres4t64 libopenimageio2.4t64 \
         libgoogle-glog0v6t64 libcurl4 libssl3t64 libsqlite3-0 libgmp10 libmpfr6 \
+        libglew2.2 libgl1 libopengl0 \
         libmkl-locale libmkl-intel-lp64 libmkl-intel-thread libmkl-core \
         ffmpeg git curl wget ca-certificates build-essential libgl1-mesa-dev libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
