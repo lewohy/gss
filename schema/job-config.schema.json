@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lewohy/gss/schema/job-config.schema.json",
+  "title": "gss job config",
+  "description": "Settings for one reconstruction job. Sent as the `config` part of POST /v1/jobs, next to the photo or video files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "description": "Schema version. The server rejects versions it does not know.",
+      "const": 1
+    },
+    "name": {
+      "description": "Base name for the output files (ASCII letters, digits, '-' and '_').",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "default": "scene"
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "video_fps": {
+          "description": "Frames per second to extract from each video file.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "default": 2
+        },
+        "max_image_size": {
+          "description": "Longest image side in pixels after resizing. 0 keeps the original size.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 1600
+        }
+      }
+    },
+    "alignment": {
+      "description": "Camera alignment (structure from motion).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "features": {
+          "description": "Features and matcher. 'sift' is COLMAP's SIFT; 'loma_b' and 'loma_b128' are the LoMa learned matcher (B: 256-dim descriptor, more accurate; B128: 128-dim, faster). LoMa models are baked into the image.",
+          "enum": [
+            "sift",
+            "loma_b",
+            "loma_b128"
+          ],
+          "default": "sift"
+        },
+        "pairing": {
+          "description": "Which image pairs to match. 'sequential' suits video frames; 'exhaustive' suits unordered photos.",
+          "enum": [
+            "exhaustive",
+            "sequential"
+          ],
+          "default": "exhaustive"
+        },
+        "mapper": {
+          "description": "Reconstruction from matches. 'glomap' is global SfM (fast); 'colmap' is incremental SfM.",
+          "enum": [
+            "glomap",
+            "colmap"
+          ],
+          "default": "glomap"
+        },
+        "camera_model": {
+          "description": "Camera model for feature extraction. Images are undistorted to PINHOLE before training.",
+          "enum": [
+            "SIMPLE_PINHOLE",
+            "PINHOLE",
+            "SIMPLE_RADIAL",
+            "RADIAL",
+            "OPENCV"
+          ],
+          "default": "SIMPLE_RADIAL"
+        },
+        "single_camera": {
+          "description": "All images share one camera (true for one phone or one video).",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "description": "3DGUT (unscented transform, what NVIDIA NuRec uses) or 3DGRT (ray tracing).",
+          "enum": [
+            "3dgut",
+            "3dgrt"
+          ],
+          "default": "3dgut"
+        },
+        "strategy": {
+          "description": "Densification strategy.",
+          "enum": [
+            "mcmc",
+            "default"
+          ],
+          "default": "mcmc"
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 100000,
+          "default": 30000
+        }
+      }
+    },
+    "output": {
+      "description": "Files to return. Each kind is one boolean key, so a kind cannot be requested twice. At least one must be true.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ply": {
+          "description": "Gaussian splat .ply (for editing in EVOVA and similar tools).",
+          "type": "boolean",
+          "default": true
+        },
+        "usdz": {
+          "description": "Gaussian splat .usdz as a USD ParticleField (Isaac Sim 5.0+, Omniverse).",
+          "type": "boolean",
+          "default": true
+        },
+        "colmap": {
+          "description": "COLMAP sparse model (undistorted PINHOLE cameras) as a .zip.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  }
+}
