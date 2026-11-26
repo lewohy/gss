@@ -2,7 +2,7 @@
 
 **gss**(Gaussian Splatting Server)는 사진이나 비디오를 받아 3D Gaussian Splatting 장면을 만들어 주는 GPU 서버입니다.
 
-1. 카메라 정렬: COLMAP 4.2 (특징점은 SIFT 또는 LoMa, 정렬은 GLOMAP 전역 방식 또는 COLMAP 점진 방식)
+1. 카메라 정렬: COLMAP 4.2.1 공식 빌드 (특징점은 SIFT 또는 LoMa, 정렬은 GLOMAP 전역 방식 또는 COLMAP 점진 방식)
 2. 학습: 3DGRUT (3DGUT 또는 3DGRT, NVIDIA NuRec과 같은 학습 코드)
 3. 결과: `.ply`, `.usdz`(USD ParticleField, Isaac Sim 5.0 이상), COLMAP 모델 `.zip` 중 요청한 것
 

@@ -12,38 +12,22 @@ ARG UV_VERSION=0.13.10
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
 # ---------------------------------------------------------------------------
-# COLMAP 빌드 (공식 docker/Dockerfile을 따르되 GUI와 OpenGL은 끔)
+# COLMAP: 공식 이미지(colmap/colmap)의 바이너리를 가져옴 (소스 빌드보다 빠르고 공식 빌드 옵션 그대로임).
+# 20260929.8468은 4.2.1 릴리스 태그(bd1fcf654d)에서 돈 공식 Docker 빌드임. 태그는 다시 올라올 수 있어서 digest로 고정함.
+# 공식 이미지는 CUDA 12.9로 빌드되고 3DGRUT는 12.9를 지원하지 않으므로, COLMAP이 쓰는 CUDA 라이브러리를
+# /opt/colmap/lib에 같이 모아 두고 colmap만 그 폴더를 보게 함 (PyTorch의 CUDA 라이브러리와 섞이지 않음).
 # ---------------------------------------------------------------------------
-FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu${UBUNTU_VERSION} AS colmap-build
+FROM colmap/colmap@sha256:72621d9c4d7b205f9ba1a1549ba7417b221ee35911666b7e9c0625e1bee0d402 AS colmap
 
-ARG COLMAP_VERSION=4.2.1
-# 빌드할 GPU 세대 (Turing ~ Blackwell). 빌드 러너에는 GPU가 없으므로 직접 정함.
-ARG CUDA_ARCHITECTURES="75;80;86;89;90;120"
-ENV DEBIAN_FRONTEND=noninteractive
-
-# 권장 패키지도 설치함 (공식과 같음). MKL BLAS를 찾으려면 권장 패키지로 따라오는 Intel OpenMP가 필요함.
-RUN apt-get update && apt-get install -y \
-        git ca-certificates cmake ninja-build build-essential \
-        libboost-program-options-dev libboost-graph-dev libboost-system-dev \
-        libeigen3-dev libopenimageio-dev openimageio-tools libmetis-dev \
-        libgoogle-glog-dev libgtest-dev libgmock-dev libsqlite3-dev \
-        libglew-dev libcgal-dev libceres-dev libcurl4-openssl-dev libssl-dev libmkl-full-dev \
-    && rm -rf /var/lib/apt/lists/*
-# OPENGL_ENABLED=OFF여도 COLMAP CMake가 OpenGL과 GLEW를 필수로 찾으므로 libglew-dev(OpenGL 개발 파일 포함)를 넣음.
-# Ubuntu의 OpenImageIO CMake 설정이 OpenCV 폴더를 요구함 (공식 Dockerfile과 같음)
-RUN mkdir -p /usr/include/opencv4
-
-RUN git clone --depth 1 --branch ${COLMAP_VERSION} https://github.com/colmap/colmap.git /colmap
-RUN cmake -S /colmap -B /colmap/build -GNinja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCHITECTURES} \
-        -DCMAKE_INSTALL_PREFIX=/colmap-install \
-        -DBLA_VENDOR=Intel10_64lp \
-        -DGUI_ENABLED=OFF \
-        -DOPENGL_ENABLED=OFF \
-        -DCCACHE_ENABLED=OFF \
-    && cmake --build /colmap/build --target install \
-    && rm -rf /colmap/build
+# colmap 바이너리, ONNX Runtime(LoMa), 그리고 둘이 쓰는 /usr/local 아래 라이브러리(CUDA 12.9 등)를 모음.
+# ONNX Runtime CUDA 제공자는 실행 중에 불러오므로 ldd로 따로 찾음. Ubuntu 패키지 라이브러리는 실행 이미지에서 apt로 설치함.
+RUN set -eu; mkdir -p /opt/colmap/bin /opt/colmap/lib; \
+    cp /usr/local/bin/colmap /opt/colmap/bin/; \
+    cp -a /usr/local/lib/libonnxruntime* /opt/colmap/lib/; \
+    for f in /opt/colmap/bin/colmap /opt/colmap/lib/libonnxruntime*.so*; do ldd "$f"; done \
+        | awk '$2 == "=>" && $3 ~ /^\/usr\/local\// {print $3}' | sort -u \
+        | while read -r lib; do cp -L "$lib" /opt/colmap/lib/; done; \
+    ls /opt/colmap/lib
 
 # ---------------------------------------------------------------------------
 # 실행 이미지. 3DGRUT는 학습할 때 CUDA 커널을 JIT 빌드하므로 devel 이미지를 씀.
@@ -62,17 +46,21 @@ ENV DEBIAN_FRONTEND=noninteractive \
     FORCE_CUDA=1 \
     TORCH_CUDA_ARCH_LIST=${TORCH_CUDA_ARCH_LIST}
 
-# COLMAP 실행 라이브러리, ffmpeg(비디오 프레임), 3DGRUT 빌드 도구
+# COLMAP 실행 라이브러리 (공식 이미지의 실행 단계와 같은 목록), ffmpeg(비디오 프레임), 3DGRUT 빌드 도구
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libboost-program-options1.83.0 libomp5 libmetis5 libceres4t64 libopenimageio2.4t64 \
-        libgoogle-glog0v6t64 libcurl4 libssl3t64 libsqlite3-0 libgmp10 libmpfr6 \
-        libglew2.2 libgl1 libopengl0 \
+        libboost-program-options1.83.0 libomp5 libopengl0 libmetis5 libceres4t64 libopenimageio2.4t64 \
+        libgl1 libglew2.2 libgoogle-glog0v6t64 libcurl4 libssl3t64 \
+        libqt6core6 libqt6gui6 libqt6widgets6 libqt6openglwidgets6 libqt6svg6 \
         libmkl-locale libmkl-intel-lp64 libmkl-intel-thread libmkl-core \
         ffmpeg git curl wget ca-certificates build-essential libgl1-mesa-dev libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=colmap-build /colmap-install/ /usr/local/
-RUN ldconfig && colmap help > /dev/null
+# colmap은 /opt/colmap/lib을 먼저 보도록 감쌈. 화면 없이 Qt를 불러오도록 offscreen으로 둠.
+COPY --from=colmap /opt/colmap /opt/colmap
+RUN printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/colmap/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} QT_QPA_PLATFORM=offscreen exec /opt/colmap/bin/colmap "$@"\n' \
+        > /usr/local/bin/colmap \
+    && chmod +x /usr/local/bin/colmap \
+    && colmap help | grep -q global_mapper
 
 # LoMa ONNX 모델을 COLMAP 다운로드 캐시(~/.cache/colmap/<sha256>-<이름>)에 미리 넣어 둠.
 # 이름과 SHA256은 COLMAP src/colmap/feature/resources.h와 같아야 함.

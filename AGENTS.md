@@ -14,16 +14,17 @@ so a GPU host only needs that file and `docker compose up -d`.
   `pipeline.py` the reconstruction steps, `config.py` the config validation.
 - `schema/job-config.schema.json`: JSON Schema for the job config. The server validates every job with it,
   and clients read it to build their defaults. Bump `version` when a change breaks old configs.
-- `docker/Dockerfile`: the image (CUDA, COLMAP built from source, 3DGRUT, LoMa models, the server).
+- `docker/Dockerfile`: the image (CUDA, COLMAP binaries copied from the official `colmap/colmap` image pinned by digest,
+  3DGRUT, LoMa models, the server).
 - `compose.yaml`: how a GPU host runs the image. The release workflow pins the image tag in the uploaded copy.
 - `.github/workflows/release.yml`: on a `v*` tag, builds and pushes the image to GHCR and uploads `compose.yaml` to R2.
 
 ## Versions
 
-- Fixed versions of COLMAP, 3DGRUT, CUDA and model files are `ARG`s at the top of `docker/Dockerfile`.
+- Fixed versions of 3DGRUT, CUDA and model files are `ARG`s in `docker/Dockerfile`; COLMAP is the pinned image digest there.
   Change them only there, and check that the new versions work together (CUDA version supported by 3DGRUT,
   COLMAP options used in `gss/pipeline.py`).
-- Model files are downloaded at build time with `ADD --checksum`, so a job never downloads anything.
+- Model files are downloaded at build time and checked with `sha256sum`, so a job never downloads anything.
 - Before writing `uses: action@vN` in a workflow, check the action's latest release for the current major version.
 
 ## Writing code
