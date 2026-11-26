@@ -11,12 +11,18 @@
 GPU 호스트에 NVIDIA 드라이버와 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/)이 있어야 합니다.
 릴리스마다 버전이 고정된 `compose.yaml`이 R2의 `gss/<버전>/compose.yaml`에 올라갑니다.
 
+호스트 포트는 열지 않고, 바깥에서는 [Cloudflare 터널](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)로만 HTTPS로 들어옵니다.
+
+1. Cloudflare 대시보드(Zero Trust > Networks > Tunnels)에서 터널을 만들고 토큰을 복사합니다.
+2. 그 터널의 Public Hostname(예: `gss.example.com`)의 서비스를 `http://gss:8000`으로 둡니다.
+3. GPU 호스트에서 실행합니다.
+
 ```sh
-GSS_TOKEN=<긴 임의 문자열> docker compose up -d
+GSS_TOKEN=<긴 임의 문자열> CLOUDFLARE_TUNNEL_TOKEN=<터널 토큰> docker compose up -d
 ```
 
-- 포트는 `8360`입니다 (`GSS_PORT`로 바꿀 수 있습니다).
-- 클라이언트는 모든 요청에 `Authorization: Bearer <GSS_TOKEN>`을 보냅니다.
+- 클라이언트는 `https://<Public Hostname>`으로 요청하고, 모든 요청에 `Authorization: Bearer <GSS_TOKEN>`을 보냅니다.
+- Cloudflare를 거치는 요청은 본문 크기 제한이 있습니다 (Free, Pro 요금제는 100MB). 큰 비디오나 사진 묶음은 이 제한에 걸릴 수 있습니다.
 - 처음 학습할 때 3DGRUT가 CUDA 커널을 빌드하느라 몇 분 더 걸립니다. 빌드 결과는 `gss-cache` 볼륨에 남습니다.
 
 ## 작업 보내기
@@ -28,7 +34,7 @@ GSS_TOKEN=<긴 임의 문자열> docker compose up -d
 curl -H "Authorization: Bearer $GSS_TOKEN" \
      -F 'config={"version": 1, "name": "fan", "alignment": {"features": "loma_b", "mapper": "glomap"}}' \
      -F files=@fan.mp4 \
-     http://<서버>:8360/v1/jobs
+     https://gss.example.com/v1/jobs
 ```
 
 설정 형식은 [`schema/job-config.schema.json`](schema/job-config.schema.json)에 있습니다. 빠진 값은 기본값을 씁니다.
