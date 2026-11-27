@@ -10,8 +10,10 @@ so a GPU host only needs that file and `docker compose up -d`.
 
 ## Layout
 
-- `gss/`: the server (FastAPI). `app.py` has the HTTP API, `jobs.py` the job queue and job folders,
-  `pipeline.py` the reconstruction steps, `config.py` the config validation.
+- `gss/`: the server (FastAPI). `app.py` has the HTTP and WebSocket API, `jobs.py` the job queue and job folders,
+  `uploads.py` the chunked uploads, `pipeline.py` the reconstruction steps, `config.py` the config validation.
+- Clients reach the server through a Cloudflare Tunnel, which limits each request body to 100MB.
+  Large files go through the chunked upload API, and every chunk must stay under that limit (`uploads.CHUNK_SIZE`).
 - `schema/job-config.schema.json`: JSON Schema for the job config. The server validates every job with it,
   and clients read it to build their defaults. Bump `version` when a change breaks old configs.
 - `docker/Dockerfile`: the image (CUDA, COLMAP binaries copied from the official `colmap/colmap` image pinned by digest,

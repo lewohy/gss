@@ -5,7 +5,10 @@ description = "Gaussian Splatting Server: photos or video in, 3DGS scene out"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
-    "uvicorn>=0.30",
+    # standard에 WebSocket 지원(websockets)이 들어 있음
+    "uvicorn[standard]>=0.30",
+    # FileResponse의 Range 요청 지원이 0.39부터 있음
+    "starlette>=0.39",
     "python-multipart>=0.0.9",
     "jsonschema>=4.23",
     "pillow>=10.4",
