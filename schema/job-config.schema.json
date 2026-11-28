@@ -111,6 +111,13 @@
           "minimum": 1000,
           "maximum": 100000,
           "default": 30000
+        },
+        "center_points": {
+          "description": "Random start points added inside a ball around the point the cameras look at (radius: half the median camera distance to it). Training only grows gaussians near start points, and alignment finds no points on featureless or see-through objects such as glass; this lets training place gaussians there. 0 adds none.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "default": 0
         }
       }
     },

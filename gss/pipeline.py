@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from . import center_points
+
 COLMAP = os.environ.get("GSS_COLMAP", "colmap")
 FFMPEG = os.environ.get("GSS_FFMPEG", "ffmpeg")
 GRUT_DIR = Path(os.environ.get("GSS_3DGRUT_DIR", "/opt/3dgrut"))
@@ -244,6 +246,15 @@ def train(job, config, dense, outputs, progress):
             f"export_ply.enabled={str(output['ply']).lower()}", f"export_ply.path={outputs / (name + '.ply')}",
             f"export_usd.enabled={str(output['usdz']).lower()}", f"export_usd.path={outputs / (name + '.usdz')}",
             "export_usd.format=standard"]  # fmt: skip
+    if training["center_points"]:
+        init = job.work_dir / "init_points.ply"
+        try:
+            center, radius = center_points.build(dense / "sparse" / "0", init, training["center_points"])
+        except ValueError as exc:
+            raise StageError(str(exc)) from exc
+        job.log(f"[gss] added {training['center_points']} random start points within {radius:.3f} of "
+                f"({center[0]:.3f}, {center[1]:.3f}, {center[2]:.3f})")  # fmt: skip
+        args += ["initialization=fused_point_cloud", f"initialization.fused_point_cloud_path={init}"]
     # 3DGRUT 설치 스크립트는 slangc를 venv의 bin에 넣고, 학습 중 커널을 빌드할 때 PATH에서 찾음.
     # venv를 활성화하지 않고 python을 바로 부르므로 그 bin을 PATH 앞에 넣음.
     path = os.pathsep.join((str(GRUT_PYTHON.parent), os.environ.get("PATH", "")))
