@@ -244,7 +244,10 @@ def train(job, config, dense, outputs, progress):
             f"export_ply.enabled={str(output['ply']).lower()}", f"export_ply.path={outputs / (name + '.ply')}",
             f"export_usd.enabled={str(output['usdz']).lower()}", f"export_usd.path={outputs / (name + '.usdz')}",
             "export_usd.format=standard"]  # fmt: skip
-    run(job, args, cwd=GRUT_DIR, env=GRUT_ENV, on_text=on_text)
+    # 3DGRUT 설치 스크립트는 slangc를 venv의 bin에 넣고, 학습 중 커널을 빌드할 때 PATH에서 찾음.
+    # venv를 활성화하지 않고 python을 바로 부르므로 그 bin을 PATH 앞에 넣음.
+    path = os.pathsep.join((str(GRUT_PYTHON.parent), os.environ.get("PATH", "")))
+    run(job, args, cwd=GRUT_DIR, env={**GRUT_ENV, "PATH": path}, on_text=on_text)
 
 
 def export_colmap(dense, outputs, name):
